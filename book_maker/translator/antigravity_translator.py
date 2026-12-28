@@ -52,6 +52,7 @@ class AntigravityClient:
     def __init__(self, binary="agy"):
         self.binary = binary
         self.directory = None
+        self.no_server_flag = True
 
     def ensure_logged_in(self):
         if not shutil.which(self.binary):
@@ -72,7 +73,7 @@ class AntigravityClient:
             self.directory = tempfile.TemporaryDirectory(prefix="bbm-agy-")
         args = [
             self.binary,
-            "--no-server",
+            *(["--no-server"] if self.no_server_flag else []),
             "--disable-slash-commands",
             "--input-format",
             "stream-json",
@@ -120,18 +121,38 @@ class AntigravityClient:
             }
         }
         env["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
-        try:
-            proc = subprocess.run(
-                args,
+
+        def invoke(argv):
+            return subprocess.run(
+                argv,
                 input=json.dumps(request) + "\n",
                 encoding="utf-8",
                 cwd=self.directory.name,
                 env=env,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
                 timeout=300,
                 check=True,
             )
+
+        try:
+            try:
+                proc = invoke(args)
+            except subprocess.CalledProcessError as error:
+                # 1.5.21 exits during flag parsing, before any model request.
+                # Never replay a turn or relax the tool restrictions on a model,
+                # authentication or transport error.
+                if (
+                    not self.no_server_flag
+                    or error.returncode != 2
+                    or error.stdout
+                    or not (error.stderr or "").startswith(
+                        "flags provided but not defined: -no-server\n"
+                    )
+                ):
+                    raise
+                self.no_server_flag = False
+                proc = invoke([args[0], *args[2:]])
             result = None
             for line in proc.stdout.splitlines():
                 if not line.strip():

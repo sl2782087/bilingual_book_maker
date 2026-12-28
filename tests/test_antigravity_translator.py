@@ -140,6 +140,42 @@ def test_resume_uses_saved_handoff_and_rejects_changed_conversation(
     assert translator._window_translations == ["铜钥匙"]
 
 
+def test_legacy_cli_only_drops_the_unsupported_flag_before_translation(translator):
+    legacy = subprocess.CalledProcessError(
+        2,
+        "agy",
+        output="",
+        stderr="flags provided but not defined: -no-server\nUsage of agy:",
+    )
+    with patch(
+        "subprocess.run", side_effect=[legacy, result("小雨"), result("大雨")]
+    ) as run:
+        assert translator.translate("Light rain.") == "小雨"
+        assert translator.translate("Heavy rain.") == "大雨"
+    first, retry, following = run.call_args_list
+    assert "--no-server" in first.args[0]
+    assert retry.args[0] == [arg for arg in first.args[0] if arg != "--no-server"]
+    assert retry.kwargs["input"] == first.kwargs["input"]
+    assert "--no-server" not in following.args[0]
+    assert following.args[0][-2:] == ["--conversation", "translation-123"]
+
+
+@pytest.mark.parametrize("status, output", [(1, ""), (2, "started")])
+def test_does_not_replay_an_ambiguous_cli_failure(translator, status, output):
+    failure = subprocess.CalledProcessError(
+        status,
+        "agy",
+        output=output,
+        stderr="flags provided but not defined: -no-server\n",
+    )
+    with (
+        patch("subprocess.run", side_effect=failure) as run,
+        pytest.raises(AntigravityError),
+    ):
+        translator.translate("The key")
+    assert run.call_count == 1
+
+
 def test_contamination_stops_before_recording(translator):
     bad = (
         "译文。}]} Wait source last has opening Japanese quote and no close? It ends `"
