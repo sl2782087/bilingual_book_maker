@@ -1,3 +1,4 @@
+from book_maker.translator.antigravity_translator import Antigravity
 from book_maker.translator.caiyun_translator import Caiyun
 from book_maker.translator.chatgptapi_translator import ChatGPTAPI
 from book_maker.translator.claude_translator import Claude
@@ -25,6 +26,7 @@ FORMAT_DICT = {
     # Not a wire format but a local sidecar: `codex app-server` drives the
     # user's ChatGPT subscription, so there is no endpoint or key to name.
     "codex": Codex,
+    "antigravity": Antigravity,
     # Two vendor protocols that are not the OpenAI shape and are not
     # reducible to it: Gemini's own SDK (native constrained decoding, its
     # own safety settings and chat history) and Qwen-MT, whose request
@@ -60,6 +62,7 @@ LLM_FORMATS = (
     "openai",
     "anthropic",
     "codex",
+    "antigravity",
     "gemini",
     "qwen",
     "groq",

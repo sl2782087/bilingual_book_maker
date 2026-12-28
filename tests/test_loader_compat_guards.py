@@ -127,6 +127,23 @@ def _write_checkpoint(source, model=Model, key="", **kwargs):
     return loader.bin_path
 
 
+def test_interrupted_checkpoint_keeps_previous_translation(tmp_path, monkeypatch):
+    source = _write_epub(tmp_path / "book.epub")
+    path = Path(_write_checkpoint(source))
+    previous = path.read_bytes()
+    before = set(tmp_path.iterdir())
+
+    def interrupt(payload, stream):
+        stream.write(b"partial")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pickle, "dump", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        _write_checkpoint(source)
+    assert path.read_bytes() == previous
+    assert set(tmp_path.iterdir()) == before
+
+
 # --------------------------------------------------- A5: the run fingerprint
 
 
@@ -285,6 +302,29 @@ class TestResumeRunFingerprint:
         second.test_num = 2
         second.accumulated_num = 1600
         assert first._run_fingerprint() == second._run_fingerprint()
+
+    @pytest.mark.parametrize(
+        "version_name",
+        [
+            "PROMPT_POLICY_VERSION",
+            "CONTAMINATION_DETECTOR_VERSION",
+            "RETRANSLATION_POLICY_VERSION",
+        ],
+    )
+    def test_output_safety_version_change_refuses_old_checkpoint(
+        self, tmp_path, monkeypatch, version_name
+    ):
+        import book_maker.loader.epub_loader as loader_module
+
+        source = _write_epub(tmp_path / "book.epub")
+        _write_checkpoint(source)
+        monkeypatch.setattr(loader_module, version_name, "next-policy-version")
+
+        resumed = EPUBBookLoader(
+            str(source), Model, key="", resume=True, language="zh-hans"
+        )
+        with pytest.raises(SystemExit):
+            resumed._check_resume_run_fingerprint()
 
 
 class TestTheFingerprintIsOfTheRunAsResolved:
