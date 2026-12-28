@@ -76,6 +76,12 @@ To spend a [Codex](https://developers.openai.com/codex/cli) subscription:
 python3 make_book.py --book_name test_books/animal_farm.epub --model gpt-5.6-luna --api_format codex --test
 ```
 
+To use your signed-in Antigravity CLI, replace `MODEL_ID` with an ID from `agy models`. The CLI sends the text to the selected model and consumes your account quota. Use one worker per book. With session context, `--resume` picks up saved translations and the latest available handoff summary.
+
+```shell
+python3 make_book.py --book_name test_books/animal_farm.epub --api_format antigravity --model MODEL_ID --use_context session --test
+```
+
 Or hand it to a coding agent
 
 ```shell

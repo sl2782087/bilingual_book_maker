@@ -223,6 +223,10 @@ def resolve_api_key(api_format, explicit_key, api_base, extra_env_keys=()):
     OPENAI_API_KEY and BBM_GROQ_API_KEY exported, a groq command must not
     hand the OpenAI key to Groq.
     """
+    if api_format == "antigravity":
+        if explicit_key:
+            raise SystemExit("Antigravity uses the local agy login. Omit --key.")
+        return ""
     env_names = tuple(extra_env_keys) + FORMAT_ENV_KEYS.get(
         api_format, ("BBM_API_KEY",)
     )
@@ -346,6 +350,14 @@ def resolve_endpoint(options):
             "only to rotate across several."
         )
     model_names = named_models(options)
+    if options.api_format == "antigravity":
+        if options.provider or options.api_base:
+            raise SystemExit(
+                "Antigravity uses the local agy login. Omit --provider and --api_base."
+            )
+        if len(model_names) != 1 or model_names[0] in ROUTE_DICT:
+            raise SystemExit("Choose one Antigravity --model from 'agy models'.")
+        return model_names, options.api_format, ()
 
     # A model name that selects a route says where the request goes, so a
     # provider entry must not capture it. `--model orcarouter` is upstream's
@@ -2386,9 +2398,9 @@ def main():
 
     # One codex thread is the route's whole context; workers would interleave
     # chapters into it.
-    if options.parallel_workers > 1 and api_format == "codex":
+    if options.parallel_workers > 1 and api_format in ("codex", "antigravity"):
         print(
-            "[bold red]Error: --parallel-workers is not supported on the codex "
+            f"[bold red]Error: --parallel-workers is not supported on the {api_format} "
             "format: one thread is the context, and workers would interleave "
             "chapters into it. Drop --parallel-workers.[/bold red]"
         )
@@ -2480,7 +2492,7 @@ def main():
 
     # Compaction flags act on a session history, or on the codex thread,
     # which is always one. Anywhere else they do nothing, and say so.
-    if options.context_mode != "session" and api_format != "codex":
+    if options.context_mode != "session" and api_format not in ("codex", "antigravity"):
         for flag, value in (
             ("--context-compact-at", options.context_compact_at),
             ("--no-context-compact", options.no_context_compact),

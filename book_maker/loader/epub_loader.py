@@ -8,6 +8,7 @@ import re
 import shlex
 import string
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -4240,8 +4241,16 @@ class EPUBBookLoader(BaseBookLoader):
                 # fingerprint binds them to the decisions that produced the
                 # unit list, which the same text can change between runs
                 payload["plan_fingerprint"] = self._plan_fingerprint
-            with open(self.bin_path, "wb") as f:
-                pickle.dump(payload, f)
+            # A CLI worker can be stopped mid-write when its access expires.
+            # Keep the preceding complete checkpoint until the new one closes.
+            checkpoint = Path(self.bin_path)
+            temporary = tempfile.NamedTemporaryFile(dir=checkpoint.parent, delete=False)
+            try:
+                with temporary:
+                    pickle.dump(payload, temporary)
+                os.replace(temporary.name, checkpoint)
+            finally:
+                Path(temporary.name).unlink(missing_ok=True)
             self._last_saved_progress = len(self.p_to_save)
         except Exception:
             raise Exception("can not save resume file")

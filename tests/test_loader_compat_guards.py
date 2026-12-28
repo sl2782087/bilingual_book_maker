@@ -127,6 +127,23 @@ def _write_checkpoint(source, model=Model, key="", **kwargs):
     return loader.bin_path
 
 
+def test_interrupted_checkpoint_keeps_previous_translation(tmp_path, monkeypatch):
+    source = _write_epub(tmp_path / "book.epub")
+    path = Path(_write_checkpoint(source))
+    previous = path.read_bytes()
+    before = set(tmp_path.iterdir())
+
+    def interrupt(payload, stream):
+        stream.write(b"partial")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pickle, "dump", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        _write_checkpoint(source)
+    assert path.read_bytes() == previous
+    assert set(tmp_path.iterdir()) == before
+
+
 # --------------------------------------------------- A5: the run fingerprint
 
 

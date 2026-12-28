@@ -71,6 +71,12 @@ python3 make_book.py --book_name test_books/animal_farm.epub \
 python3 make_book.py --book_name test_books/animal_farm.epub --model gpt-5.6-luna --api_format codex --test
 ```
 
+也可以通过已登录的 Antigravity CLI 翻译。先运行 `agy models`，用其中的模型 ID 替换下方的 `MODEL_ID`。此模式使用当前账号的额度，书稿会发送给所选模型。每本书按顺序分批处理，支持术语表、上下文交接和 `--resume`。续译从已保存的译文和最近一次上下文摘要开始。
+
+```shell
+python3 make_book.py --book_name test_books/animal_farm.epub --api_format antigravity --model MODEL_ID --use_context session --test
+```
+
 或者交给 coding agent
 
 ```shell
