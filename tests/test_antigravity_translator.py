@@ -126,6 +126,7 @@ def test_resume_uses_saved_handoff_and_rejects_changed_conversation(
     path = tmp_path / "handoff.md"
     HandoffReport(2, "The key is brass.").write_snapshot(path)
     assert translator.restore_session_handoff(path)
+    translator.seed_checkpoint_context([("older source", "旧译")])
     with patch(
         "subprocess.run", side_effect=[result("铜钥匙"), result("错误", "other-123")]
     ) as run:
@@ -201,10 +202,9 @@ def test_epub_resume_reuses_translated_chapter(tmp_path, monkeypatch):
     with patch("subprocess.run", return_value=result("在伞下。")) as run:
         main()
     assert run.call_count == 1
-    assert (
-        "Under the umbrella."
-        in json.loads(run.call_args.kwargs["input"])["message"]["content"]
-    )
+    prompt = json.loads(run.call_args.kwargs["input"])["message"]["content"]
+    assert "Under the umbrella." in prompt
+    assert '["Where is the key?", "钥匙在哪？"]' in prompt
     with ZipFile(tmp_path / "book_bilingual.epub") as output:
         assert "钥匙在哪？" in output.read("EPUB/c0.xhtml").decode()
         assert "在伞下。" in output.read("EPUB/c1.xhtml").decode()

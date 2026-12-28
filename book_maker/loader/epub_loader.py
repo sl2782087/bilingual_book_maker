@@ -3890,6 +3890,18 @@ class EPUBBookLoader(BaseBookLoader):
                 "delete the resume file and restart the translation"
             )
 
+        # Only reuse context after both the run and the exact source prefix
+        # have been verified. A short book may never have compacted a session.
+        seed = getattr(self.translate_model, "seed_checkpoint_context", None)
+        if seed and self.resume and self.context_mode == "session" and self.p_to_save:
+            end = len(self.p_to_save)
+            seed(
+                (job.source_text, self.p_to_save[job.global_index])
+                for plan in chapter_plans
+                for job in plan.jobs
+                if end - 6 <= job.global_index < end
+            )
+
         # The plan is the single source of truth for progress and execution.
         all_p_length = sum(len(plan.jobs) for plan in chapter_plans)
         self._report_test_slice_requests(chapter_plans, all_p_length)
